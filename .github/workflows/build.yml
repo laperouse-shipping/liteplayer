@@ -1,0 +1,37 @@
+name: Build LitePlayer.exe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download libmpv
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo shinchiro/mpv-winbuild-cmake --pattern "mpv-dev-x86_64-2*.7z" --dir libmpv
+          $archive = (Get-ChildItem libmpv\*.7z)[0].FullName
+          7z x $archive -olibmpv\x -y
+          $dll = Get-ChildItem libmpv\x -Recurse -Include "mpv-2.dll","libmpv-2.dll" | Select-Object -First 1
+          Copy-Item $dll.FullName mpv-2.dll
+          Get-Item mpv-2.dll
+
+      - name: Install dependencies
+        run: pip install --upgrade pywebview yt-dlp python-mpv pyinstaller
+
+      - name: Build exe
+        run: pyinstaller --noconfirm --clean --onefile --noconsole --name LitePlayer --add-data "ui.html;." --add-binary "mpv-2.dll;." app.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LitePlayer
+          path: dist/LitePlayer.exe
