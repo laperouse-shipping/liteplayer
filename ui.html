@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Lite Player</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --ink:#1b1c2a; --muted:#6b6f85; --a1:#6f8cff; --a2:#b983ff;
+  --edge:rgba(255,255,255,.9); --ease:cubic-bezier(.3,1.35,.5,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
+html,body{height:100%}
+body{
+  font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  color:var(--ink); background:#f3f5fc; overflow:hidden; position:relative;
+}
+
+/* ---------- живой фон ---------- */
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden}
+.blob{position:absolute;border-radius:50%;will-change:transform}
+.b1{width:760px;height:760px;left:-220px;top:-260px;
+  background:radial-gradient(circle,#b9ccff 0%,rgba(185,204,255,0) 68%);animation:f1 19s ease-in-out infinite alternate}
+.b2{width:700px;height:700px;right:-220px;top:6%;
+  background:radial-gradient(circle,#e6c8ff 0%,rgba(230,200,255,0) 68%);animation:f2 23s ease-in-out infinite alternate}
+.b3{width:760px;height:760px;left:22%;bottom:-380px;
+  background:radial-gradient(circle,#ffd8c6 0%,rgba(255,216,198,0) 68%);animation:f3 21s ease-in-out infinite alternate}
+.b4{width:560px;height:560px;left:55%;top:-200px;
+  background:radial-gradient(circle,#bff0e0 0%,rgba(191,240,224,0) 68%);animation:f4 26s ease-in-out infinite alternate}
+@keyframes f1{to{transform:translate(260px,200px) scale(1.15)}}
+@keyframes f2{to{transform:translate(-240px,180px) scale(1.2)}}
+@keyframes f3{to{transform:translate(-220px,-120px) scale(1.1)}}
+@keyframes f4{to{transform:translate(-300px,260px) scale(1.25)}}
+
+/* ---------- стекло ---------- */
+.glass{
+  background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.34));
+  -webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);
+  border:1px solid var(--edge);
+  box-shadow:0 12px 40px rgba(80,92,170,.15),
+             inset 0 1px 0 rgba(255,255,255,.95),
+             inset 0 -1px 0 rgba(255,255,255,.35);
+}
+
+.app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;
+  max-width:920px;margin:0 auto;padding:22px 22px 0}
+
+/* ---------- верхняя панель ---------- */
+.top{display:flex;align-items:center;gap:14px;animation:drop .7s var(--ease) both}
+.logo{font-weight:700;font-size:20px;letter-spacing:-.02em;
+  background:linear-gradient(120deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.seg{position:relative;display:flex;padding:4px;border-radius:999px;margin:0 auto}
+.seg button{position:relative;z-index:1;width:104px;padding:9px 0;border:0;background:none;
+  font:600 13px inherit;font-family:inherit;color:var(--muted);cursor:pointer;transition:color .3s}
+.seg button.on{color:var(--ink)}
+.pill{position:absolute;top:4px;left:4px;width:104px;height:calc(100% - 8px);border-radius:999px;
+  background:linear-gradient(180deg,#fff,rgba(255,255,255,.7));
+  box-shadow:0 4px 14px rgba(90,100,180,.22),inset 0 1px 0 #fff;
+  transition:transform .55s var(--ease)}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;
+  color:var(--muted);transition:transform .35s var(--ease),color .2s}
+.icon-btn:hover{transform:rotate(60deg) scale(1.08);color:var(--ink)}
+.icon-btn svg{width:19px;height:19px}
+
+/* ---------- поиск ---------- */
+.search{display:flex;align-items:center;gap:10px;margin-top:16px;padding:6px 6px 6px 20px;border-radius:999px;
+  animation:drop .7s .08s var(--ease) both;transition:box-shadow .35s,transform .35s var(--ease)}
+.search:focus-within{transform:scale(1.012);
+  box-shadow:0 14px 48px rgba(111,140,255,.3),inset 0 1px 0 #fff}
+.search input{flex:1;border:0;outline:0;background:none;font:500 15px inherit;font-family:inherit;color:var(--ink);
+  -webkit-user-select:text;user-select:text}
+.search input::placeholder{color:#8e92a8}
+.go{border:0;border-radius:999px;padding:11px 24px;font:600 14px inherit;font-family:inherit;color:#fff;cursor:pointer;
+  background:linear-gradient(120deg,var(--a1),var(--a2));box-shadow:0 6px 18px rgba(130,120,255,.4);
+  transition:transform .3s var(--ease),box-shadow .3s}
+.go:hover{transform:translateY(-1px) scale(1.04);box-shadow:0 10px 24px rgba(130,120,255,.5)}
+.go:active{transform:scale(.96)}
+
+/* ---------- список ---------- */
+.list{flex:1;overflow-y:auto;margin:14px -8px 0;padding:4px 8px 150px;scroll-behavior:smooth}
+.list::-webkit-scrollbar{width:8px}
+.list::-webkit-scrollbar-thumb{background:rgba(110,120,180,.25);border-radius:8px}
+.row{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;margin-bottom:9px;border-radius:20px;cursor:pointer;
+  animation:rise .55s var(--ease) both;transition:transform .35s var(--ease),box-shadow .3s,background .3s}
+.row:hover{transform:translateY(-3px) scale(1.008);box-shadow:0 16px 40px rgba(80,92,170,.2),inset 0 1px 0 #fff}
+.row.active{background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(225,230,255,.6))}
+.th{position:relative;flex:none;width:54px;height:54px;border-radius:15px;overflow:hidden;
+  background:linear-gradient(135deg,#cfd9ff,#ecd7ff);box-shadow:0 6px 14px rgba(90,100,180,.2)}
+.th img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .5s}
+.th img.ok{opacity:1}
+.meta{flex:1;min-width:0}
+.t{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a{font-size:12.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.eq{display:none;align-items:flex-end;gap:3px;height:18px;margin-right:4px}
+.row.active .eq{display:flex}
+.eq i{width:3px;border-radius:3px;background:linear-gradient(var(--a2),var(--a1));height:30%;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.18s}.eq i:nth-child(3){animation-delay:.36s}.eq i:nth-child(4){animation-delay:.1s}
+body.paused .eq i{animation-play-state:paused}
+@keyframes eq{0%,100%{height:25%}50%{height:100%}}
+
+.skel{height:74px;border-radius:20px;margin-bottom:9px;
+  background:linear-gradient(100deg,rgba(255,255,255,.35) 30%,rgba(255,255,255,.85) 50%,rgba(255,255,255,.35) 70%) 0 0/300% 100%;
+  animation:shim 1.4s linear infinite;border:1px solid rgba(255,255,255,.7)}
+@keyframes shim{to{background-position:-300% 0}}
+
+.empty{text-align:center;margin-top:12vh;color:var(--muted);animation:rise .8s var(--ease) both}
+.empty .orb{width:86px;height:86px;margin:0 auto 18px;border-radius:50%;
+  background:radial-gradient(circle at 30% 28%,#fff,#cdd8ff 45%,#e5ccff);
+  box-shadow:0 20px 50px rgba(130,120,255,.35),inset 0 -8px 18px rgba(150,130,255,.3);animation:float 4s ease-in-out infinite}
+.empty h3{color:var(--ink);font-size:18px;margin-bottom:6px}
+.empty button{margin-top:16px}
+@keyframes float{50%{transform:translateY(-10px)}}
+
+/* ---------- док-плеер ---------- */
+.dock{position:fixed;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);
+  width:min(880px,calc(100% - 36px));border-radius:30px;padding:14px 20px 14px 14px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:center;
+  animation:dockin .9s .15s var(--ease) both}
+.now{display:flex;align-items:center;gap:14px;min-width:0}
+.cover{flex:none;width:58px;height:58px;border-radius:18px;overflow:hidden;
+  background:linear-gradient(135deg,#cfd9ff,#ecd7ff);box-shadow:0 8px 20px rgba(90,100,180,.3);transition:transform .5s var(--ease)}
+body.playing .cover{animation:breathe 3.2s ease-in-out infinite}
+.cover img{width:100%;height:100%;object-fit:cover;display:none}
+.now .t{font-size:15px}
+.ctrl{display:flex;align-items:center;gap:10px}
+.cb{width:42px;height:42px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:var(--ink);
+  background:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 #fff,0 4px 12px rgba(90,100,180,.14);
+  transition:transform .3s var(--ease),background .2s}
+.cb:hover{transform:scale(1.1);background:#fff}.cb:active{transform:scale(.92)}
+.cb svg{width:18px;height:18px}
+.pp{width:56px;height:56px;color:#fff;background:linear-gradient(135deg,var(--a1),var(--a2));
+  box-shadow:0 10px 26px rgba(130,120,255,.5),inset 0 1px 0 rgba(255,255,255,.5)}
+.pp:hover{background:linear-gradient(135deg,var(--a1),var(--a2));transform:scale(1.1)}
+.pp svg{width:22px;height:22px}
+.pp .i-pause{display:none}
+body.playing .pp .i-play{display:none}
+body.playing .pp .i-pause{display:block}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar span{width:42px}.bar span:last-of-type{text-align:right}
+.vol{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.vol svg{width:17px;height:17px}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:6px;border-radius:6px;outline:0;cursor:pointer;
+  background:linear-gradient(90deg,var(--a1),var(--a2)) no-repeat,rgba(110,120,180,.2);
+  background-size:var(--p,0%) 100%,100% 100%;transition:height .2s}
+input[type=range]:hover{height:8px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;
+  box-shadow:0 2px 8px rgba(70,80,150,.4);transition:transform .25s var(--ease)}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.25)}
+.vol input{flex:none;width:96px}
+
+/* ---------- модалка / тост ---------- */
+.veil{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(235,238,252,.5);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .35s}
+.veil.show{opacity:1;pointer-events:auto}
+.modal{width:min(440px,90vw);border-radius:28px;padding:26px;transform:scale(.88) translateY(20px);
+  transition:transform .55s var(--ease)}
+.veil.show .modal{transform:none}
+.modal h2{font-size:18px;margin-bottom:6px}
+.modal p{font-size:12.5px;color:var(--muted);line-height:1.5;margin-bottom:14px}
+.modal input{width:100%;padding:13px 16px;margin-bottom:10px;border-radius:14px;border:1px solid rgba(255,255,255,.9);
+  background:rgba(255,255,255,.6);font:500 14px inherit;font-family:inherit;color:var(--ink);outline:0;
+  -webkit-user-select:text;user-select:text}
+.modal input:focus{box-shadow:0 0 0 3px rgba(111,140,255,.35)}
+.row-btns{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+.ghost{border:0;background:none;color:var(--muted);font:600 14px inherit;font-family:inherit;cursor:pointer;padding:11px 16px}
+
+.toast{position:fixed;z-index:30;top:20px;left:50%;transform:translate(-50%,-90px);padding:12px 22px;border-radius:999px;
+  font-size:13px;font-weight:600;transition:transform .55s var(--ease);max-width:80vw;text-align:center}
+.toast.show{transform:translate(-50%,0)}
+
+@keyframes drop{from{opacity:0;transform:translateY(-22px) scale(.96)}}
+@keyframes rise{from{opacity:0;transform:translateY(26px) scale(.97)}}
+@keyframes dockin{from{opacity:0;transform:translate(-50%,120px) scale(.94)}}
+@keyframes breathe{50%{transform:scale(1.05)}}
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+
+<div class="app">
+  <div class="top">
+    <div class="logo">Lite</div>
+    <div class="seg glass" id="seg">
+      <div class="pill" id="pill"></div>
+      <button class="on" data-s="YouTube">YouTube</button>
+      <button data-s="SoundCloud">SoundCloud</button>
+      <button data-s="Spotify">Spotify</button>
+    </div>
+    <button class="icon-btn glass" id="gear" title="Настройки Spotify">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+
+  <div class="search glass">
+    <input id="q" placeholder="Название трека, исполнитель или ссылка…" autocomplete="off" spellcheck="false">
+    <button class="go" id="go">Найти</button>
+  </div>
+
+  <div class="list" id="list"></div>
+</div>
+
+<div class="dock glass">
+  <div class="now">
+    <div class="cover"><img id="cov" alt=""></div>
+    <div class="meta"><div class="t" id="nt">Ничего не играет</div><div class="a" id="na">Выбери трек из списка</div></div>
+  </div>
+  <div class="ctrl">
+    <button class="cb" id="prev"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="cb pp" id="pp">
+      <svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+    </button>
+    <button class="cb" id="next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg></button>
+    <div class="vol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <input type="range" id="vol" min="0" max="100" value="70"></div>
+  </div>
+  <div class="bar"><span id="tc">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="tt">0:00</span></div>
+</div>
+
+<div class="veil" id="veil">
+  <div class="modal glass">
+    <h2>Поиск по Spotify</h2>
+    <p>Spotify не отдаёт музыку напрямую, поэтому плеер находит треки в Spotify, а играет их версию с YouTube.
+      Для поиска нужны бесплатные ключи: зайди на developer.spotify.com/dashboard, создай приложение и скопируй Client ID и Client Secret.
+      Ссылки на отдельные треки работают и без ключей.</p>
+    <input id="cid" placeholder="Client ID">
+    <input id="csec" placeholder="Client Secret" type="password">
+    <div class="row-btns"><button class="ghost" id="cancel">Отмена</button><button class="go" id="save">Сохранить</button></div>
+  </div>
+</div>
+<div class="toast glass" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let tracks = [], idx = -1, source = 'YouTube', token = 0, loading = false, seeking = false, hasSp = false;
+const api = () => window.pywebview.api;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = (s/3600)|0, m = ((s%3600)/60)|0, x = s%60;
+  return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; };
+const fill = el => el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%');
+
+let tt;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 3800); }
+
+/* ---------- переключатель источников ---------- */
+document.querySelectorAll('#seg button').forEach((b, i) => b.onclick = () => {
+  document.querySelectorAll('#seg button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); source = b.dataset.s;
+  $('#pill').style.transform = `translateX(${i * 104}px)`;
+  if (source === 'Spotify' && !hasSp) emptyState(true); else if (!tracks.length) emptyState(false);
+});
+
+function emptyState(needKeys){
+  $('#list').innerHTML = `<div class="empty"><div class="orb"></div>
+    <h3>${needKeys ? 'Подключи Spotify-поиск' : 'Найди что-нибудь'}</h3>
+    <div>${needKeys ? 'Нужны бесплатные ключи разработчика (один раз).' : 'Введи название или вставь ссылку на трек или плейлист'}</div>
+    ${needKeys ? '<button class="go" onclick="openSettings()">Настроить</button>' : ''}</div>`;
+}
+
+/* ---------- поиск ---------- */
+async function doSearch(){
+  const q = $('#q').value.trim(); if (!q) return;
+  const isLink = /^https?:\/\//i.test(q);
+  if (source === 'Spotify' && !isLink && !hasSp) { emptyState(true); openSettings(); return; }
+  $('#list').innerHTML = Array(7).fill('<div class="skel glass"></div>').join('');
+  try {
+    const r = isLink ? await api().load_link(q) : await api().search(source, q);
+    if (r.error) { toast(r.error === 'NO_SPOTIFY_KEYS' ? 'Добавь ключи Spotify в настройках' : r.error); tracks = []; emptyState(false); return; }
+    tracks = r.items || []; idx = -1; render();
+    if (!tracks.length) toast('Ничего не найдено');
+  } catch (e) { toast('Ошибка: ' + e); emptyState(false); }
+}
+
+function render(){
+  const list = $('#list');
+  if (!tracks.length) return emptyState(false);
+  list.innerHTML = tracks.map((t, i) => `
+    <div class="row glass ${i === idx ? 'active' : ''}" data-i="${i}" style="animation-delay:${Math.min(i, 14) * 40}ms">
+      <div class="th">${t.thumb ? `<img src="${esc(t.thumb)}" onload="this.classList.add('ok')" onerror="this.remove()">` : ''}</div>
+      <div class="meta"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>
+      <div class="eq"><i></i><i></i><i></i><i></i></div>
+      <div class="d">${t.duration ? fmt(t.duration) : ''}</div>
+    </div>`).join('');
+  list.querySelectorAll('.row').forEach(r => r.onclick = () => play(+r.dataset.i));
+}
+
+/* ---------- воспроизведение ---------- */
+async function play(i){
+  if (i < 0 || i >= tracks.length) return;
+  idx = i; const my = ++token; loading = true; const t = tracks[i];
+  document.querySelectorAll('.row').forEach(r => r.classList.toggle('active', +r.dataset.i === i));
+  $('#nt').textContent = t.title; $('#na').textContent = t.artist || '';
+  const cov = $('#cov');
+  if (t.thumb) { cov.src = t.thumb; cov.style.display = 'block'; } else cov.style.display = 'none';
+  $('#seek').value = 0; fill($('#seek')); $('#tc').textContent = '0:00'; $('#tt').textContent = t.duration ? fmt(t.duration) : '0:00';
+  const r = await api().play(t.url);
+  if (my !== token) return;
+  loading = false;
+  if (r.error) { toast('Не удалось воспроизвести: ' + r.error); document.body.classList.remove('playing'); }
+  else { document.body.classList.add('playing'); document.body.classList.remove('paused'); }
+}
+async function toggle(){
+  if (idx < 0) { if (tracks.length) play(0); return; }
+  const paused = await api().toggle();
+  document.body.classList.toggle('playing', !paused); document.body.classList.toggle('paused', paused);
+}
+const next = () => play(idx + 1);
+const prev = async () => { const s = await api().state(); if (s.pos > 4) api().seek(0); else play(idx - 1); };
+
+setInterval(async () => {
+  if (!window.pywebview || !window.pywebview.api || loading || idx < 0) return;
+  const s = await api().state();
+  if (!seeking && s.dur) {
+    const sk = $('#seek'); sk.value = s.pos / s.dur * 1000; fill(sk);
+    $('#tc').textContent = fmt(s.pos); $('#tt').textContent = fmt(s.dur);
+  }
+  document.body.classList.toggle('playing', !s.paused); document.body.classList.toggle('paused', s.paused);
+  if (s.eof && s.dur > 0 && idx + 1 < tracks.length) next();
+}, 500);
+
+const sk = $('#seek');
+sk.addEventListener('input', () => { seeking = true; fill(sk); $('#tc').textContent = fmt(sk.value / 1000 * (tracks[idx]?.duration || 0)); });
+sk.addEventListener('change', () => { api().seek(sk.value / 1000); seeking = false; });
+const vl = $('#vol'); fill(vl);
+vl.addEventListener('input', () => { fill(vl); api().volume(vl.value); });
+
+/* ---------- настройки Spotify ---------- */
+function openSettings(){ $('#veil').classList.add('show'); setTimeout(() => $('#cid').focus(), 300); }
+$('#gear').onclick = openSettings;
+$('#cancel').onclick = () => $('#veil').classList.remove('show');
+$('#veil').onclick = e => { if (e.target.id === 'veil') $('#veil').classList.remove('show'); };
+$('#save').onclick = async () => {
+  const a = $('#cid').value.trim(), b = $('#csec').value.trim();
+  if (!a || !b) return toast('Заполни оба поля');
+  await api().save_spotify(a, b); hasSp = true; $('#veil').classList.remove('show'); toast('Spotify подключён ✓');
+  if (!tracks.length) emptyState(false);
+};
+
+/* ---------- события ---------- */
+$('#go').onclick = doSearch;
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+$('#pp').onclick = toggle; $('#next').onclick = next; $('#prev').onclick = prev;
+window.addEventListener('keydown', e => { if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); toggle(); } });
+
+emptyState(false);
+window.addEventListener('pywebviewready', async () => { hasSp = await api().has_spotify(); });
+</script>
+</body>
+</html>
